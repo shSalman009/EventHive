@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import { authService } from "./auth.service";
 import sendResponse from "../../utils/sendResponse";
 
+// Register user
 const createUser = async (req: Request, res: Response) => {
   try {
     const result = await authService.createUserIntoDB(req.body);
@@ -15,7 +16,28 @@ const createUser = async (req: Request, res: Response) => {
     sendResponse(res, {
       statusCode: 500,
       success: false,
-      message: "Internal Server Error",
+      message: error?.message || "Internal Server Error",
+      errors: error,
+    });
+  }
+};
+
+// Login user
+const loginUser = async (req: Request, res: Response) => {
+  try {
+    const result = await authService.loginUserIntoDB(req.body);
+
+    sendResponse(res, {
+      statusCode: 200,
+      success: true,
+      message: "Login successful",
+      data: result,
+    });
+  } catch (error: any) {
+    sendResponse(res, {
+      statusCode: 500,
+      success: false,
+      message: error?.message || "Internal Server Error",
       errors: error,
     });
   }
@@ -23,4 +45,5 @@ const createUser = async (req: Request, res: Response) => {
 
 export const authController = {
   createUser,
+  loginUser,
 };
