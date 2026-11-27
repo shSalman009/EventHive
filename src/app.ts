@@ -6,6 +6,7 @@ import express, {
 
 import cors from "cors";
 import sendResponse from "./utils/sendResponse";
+import { authRoute } from "./modules/auth/auth.route";
 import globalErrorHandler from "./middleware/error.middleware";
 
 const app: Application = express();
@@ -15,6 +16,9 @@ app.use(cors());
 app.use(express.json());
 app.use(express.text());
 app.use(express.urlencoded({ extended: true }));
+
+// Routes
+app.use("/api/v1/auth", authRoute);
 
 app.get("/", (req: Request, res: Response) => {
   sendResponse(res, {
