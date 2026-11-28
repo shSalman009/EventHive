@@ -1,19 +1,26 @@
 import type { NextFunction, Request, Response } from "express";
+import { AppError } from "../utils/appError";
 import sendResponse from "../utils/sendResponse";
 
 const globalErrorHandler = (
-  err: any,
-  req: Request,
+  err: unknown,
+  _req: Request,
   res: Response,
-  next: NextFunction,
+  _next: NextFunction,
 ) => {
-  console.error(err.stack);
+  if (err instanceof AppError) {
+    return sendResponse(res, {
+      statusCode: err.statusCode,
+      success: false,
+      message: err.message,
+    });
+  }
 
-  sendResponse(res, {
+  console.error(err);
+  return sendResponse(res, {
     statusCode: 500,
     success: false,
     message: "Internal Server Error",
-    errors: err,
   });
 };
 
