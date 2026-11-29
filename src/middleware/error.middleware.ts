@@ -13,6 +13,7 @@ const globalErrorHandler = (
       statusCode: err.statusCode,
       success: false,
       message: err.message,
+      ...(err.errors !== undefined ? { errors: err.errors } : {}),
     });
   }
 
