@@ -1,4 +1,5 @@
 import { pool } from "../../config/db";
+import { AppError } from "../../utils/appError";
 import type { IEvent } from "./event.interface";
 
 const createEventIntoDB = async (payload: IEvent, organizer_id: string) => {
@@ -46,7 +47,27 @@ const getAllEventsFromDB = async (search?: string) => {
   return result.rows;
 };
 
+const getSingleEventFromDB = async (id: string) => {
+  const result = await pool.query(`SELECT * FROM events WHERE id=$1`, [id]);
+
+  if (result.rowCount === 0) {
+    throw new AppError(404, "Event not found");
+  }
+  const event = result.rows[0];
+
+  const organizer = await pool.query(
+    `SELECT id, name, email FROM users WHERE id = $1`,
+    [event.organizer_id],
+  );
+
+  return {
+    ...event,
+    organizer: organizer.rows[0],
+  };
+};
+
 export const eventService = {
   createEventIntoDB,
   getAllEventsFromDB,
+  getSingleEventFromDB,
 };

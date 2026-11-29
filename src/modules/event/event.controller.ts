@@ -21,7 +21,6 @@ const createEvent = async (req: Request, res: Response) => {
 const getAllEvents = async (req: Request, res: Response) => {
   const searchParam = req.query.search;
   const search = typeof searchParam === "string" ? searchParam : undefined;
-  console.log(searchParam);
   const events = await eventService.getAllEventsFromDB(search);
 
   sendResponse(res, {
@@ -32,7 +31,26 @@ const getAllEvents = async (req: Request, res: Response) => {
   });
 };
 
+// Get single event
+const getSingleEvent = async (req: Request, res: Response) => {
+  const param = req.params.id;
+  if (isNaN(Number(param))) {
+    throw new AppError(400, "Invalid event ID");
+  }
+  const { id } = req.params;
+
+  const event = await eventService.getSingleEventFromDB(id as string);
+
+  sendResponse(res, {
+    statusCode: 200,
+    success: true,
+    message: "Event retrieved successfully",
+    data: event,
+  });
+};
+
 export const eventController = {
   createEvent,
   getAllEvents,
+  getSingleEvent,
 };
