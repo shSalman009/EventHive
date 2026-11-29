@@ -7,11 +7,15 @@ import validateRequest from "../../middleware/validate.middleware";
 
 const router = Router();
 
+// Create event
 router.post(
   "/",
   auth(USER_ROLE.organizer),
   validateRequest(createEventValidationSchema),
   eventController.createEvent,
 );
+
+// Get all events
+router.get("/", eventController.getAllEvents);
 
 export const eventRoute = router;
