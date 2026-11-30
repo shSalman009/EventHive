@@ -55,6 +55,37 @@ const createBookingIntoDB = async (
   return bookingResult.rows[0];
 };
 
+const getUserBookingsFromDB = async (userId: number) => {
+  const result = await pool.query(
+    `SELECT
+    bookings.*,
+    events.title,
+    events.date,
+    events.location
+    FROM bookings
+    INNER JOIN events ON bookings.event_id=events.id
+    WHERE bookings.attendee_id=$1
+    ORDER BY bookings.created_at DESC
+    `,
+    [userId],
+  );
+
+  return result.rows.map((row) => ({
+    id: row.id,
+    event: {
+      id: row.event_id,
+      title: row.title,
+      date: row.date,
+      location: row.location,
+    },
+    tickets_booked: row.tickets_booked,
+    total_price: row.total_price,
+    status: row.status,
+    created_at: row.created_at,
+  }));
+};
+
 export const bookingService = {
   createBookingIntoDB,
+  getUserBookingsFromDB,
 };
