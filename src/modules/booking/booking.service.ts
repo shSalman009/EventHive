@@ -7,52 +7,69 @@ const createBookingIntoDB = async (
 ) => {
   const { event_id, tickets_booked } = payload;
 
-  const eventResult = await pool.query(`SELECT * FROM events WHERE id = $1`, [
-    event_id,
-  ]);
+  const client = await pool.connect();
 
-  if (eventResult.rowCount === 0) {
-    throw new AppError(404, "Event not found");
-  }
+  try {
+    await client.query("BEGIN");
 
-  const event = eventResult.rows[0];
+    const eventResult = await pool.query(`SELECT * FROM events WHERE id = $1`, [
+      event_id,
+    ]);
 
-  if (event.organizer_id === attendeeId) {
-    throw new AppError(403, "Organizers cannot book their own events");
-  }
+    if (eventResult.rowCount === 0) {
+      throw new AppError(404, "Event not found");
+    }
 
-  if (new Date(event.date) <= new Date()) {
-    throw new AppError(400, "Event date has already passed");
-  }
+    const event = eventResult.rows[0];
 
-  if (event.available_seats < tickets_booked) {
-    throw new AppError(400, "Insufficient available seats for this event");
-  }
+    if (event.organizer_id === attendeeId) {
+      throw new AppError(403, "Organizers cannot book their own events");
+    }
 
-  const totalPrice = (Number(event.price) * tickets_booked).toFixed(2);
+    if (new Date(event.date) <= new Date()) {
+      throw new AppError(400, "Event date has already passed");
+    }
 
-  // Updating
-  const updatedEventResult = await pool.query(
-    `UPDATE events
+    if (event.available_seats < tickets_booked) {
+      throw new AppError(400, "Insufficient available seats for this event");
+    }
+
+    const totalPrice = (Number(event.price) * tickets_booked).toFixed(2);
+
+    // Adding booking to DB
+    const bookingResult = await client.query(
+      `INSERT INTO bookings (event_id, attendee_id, tickets_booked, total_price, status)
+       VALUES ($1, $2, $3, $4, 'confirmed')
+       RETURNING *`,
+      [event_id, attendeeId, tickets_booked, totalPrice],
+    );
+
+    if (bookingResult.rowCount === 0) {
+      throw new AppError(500, "Failed to create booking");
+    }
+
+    // Adjust available_seats in the event table
+    const updatedEventResult = await client.query(
+      `UPDATE events
        SET 
        available_seats = available_seats - $1, 
        updated_at = NOW()
        WHERE id = $2`,
-    [tickets_booked, event_id],
-  );
+      [tickets_booked, event_id],
+    );
 
-  if (updatedEventResult.rowCount === 0) {
-    throw new AppError(500, "Failed to update event available seats");
+    if (updatedEventResult.rowCount === 0) {
+      throw new AppError(500, "Failed to update event available seats");
+    }
+
+    await client.query("COMMIT");
+    return bookingResult.rows[0];
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
   }
-
-  const bookingResult = await pool.query(
-    `INSERT INTO bookings (event_id, attendee_id, tickets_booked, total_price, status)
-       VALUES ($1, $2, $3, $4, 'confirmed')
-       RETURNING *`,
-    [event_id, attendeeId, tickets_booked, totalPrice],
-  );
-
-  return bookingResult.rows[0];
 };
 
 const getUserBookingsFromDB = async (userId: number) => {
@@ -146,7 +163,7 @@ const cancelBookingInDB = async (bookingId: string, userId: number) => {
       throw new AppError(500, "Failed to update booking status");
     }
 
-    // Decrese available_seats in the event table
+    // Adjust available_seats in the event table
     const updatedEvent = await client.query(
       `
     UPDATE events
