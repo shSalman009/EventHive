@@ -22,4 +22,11 @@ router.get(
   bookingController.getUserBookings,
 );
 
+// Cancel booking
+router.delete(
+  "/:id/cancel",
+  auth(USER_ROLE.attendee, USER_ROLE.organizer),
+  bookingController.cancelBooking,
+);
+
 export const bookingRoute = router;
