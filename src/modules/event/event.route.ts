@@ -32,4 +32,7 @@ router.patch(
   eventController.updateEvent,
 );
 
+// Delete event
+router.delete("/:id", auth(USER_ROLE.organizer), eventController.deleteEvent);
+
 export const eventRoute = router;

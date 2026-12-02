@@ -2,6 +2,7 @@ import { pool } from "../../config/db";
 import { AppError } from "../../utils/appError";
 import type { IEvent } from "./event.interface";
 
+// Create Event
 const createEventIntoDB = async (payload: IEvent, organizer_id: string) => {
   const { title, description, category, date, location, total_seats, price } =
     payload;
@@ -25,6 +26,7 @@ const createEventIntoDB = async (payload: IEvent, organizer_id: string) => {
   return result;
 };
 
+// Get all events
 const getAllEventsFromDB = async (search?: string) => {
   const trimmedSearch = search?.trim();
 
@@ -47,6 +49,7 @@ const getAllEventsFromDB = async (search?: string) => {
   return result.rows;
 };
 
+// Get single event
 const getSingleEventFromDB = async (id: string) => {
   const result = await pool.query(`SELECT * FROM events WHERE id=$1`, [id]);
 
@@ -146,9 +149,45 @@ const updateEventInDB = async (
   return updateResult.rows[0];
 };
 
+// Delete Event
+const deleteEventFromDB = async (eventId: string, organizerId: string) => {
+  const eventResult = await pool.query(`SELECT * FROM events WHERE id = $1`, [
+    eventId,
+  ]);
+
+  if (eventResult.rowCount === 0) {
+    throw new AppError(404, "Event not found");
+  }
+
+  const event = eventResult.rows[0];
+
+  if (event.organizer_id !== organizerId) {
+    throw new AppError(403, "Forbidden: You can only delete your own events");
+  }
+
+  const confirmedBookingsResult = await pool.query(
+    `SELECT * FROM bookings
+     WHERE event_id = $1 AND status = 'confirmed'`,
+    [eventId],
+  );
+
+  if (
+    confirmedBookingsResult.rowCount &&
+    confirmedBookingsResult.rowCount > 0
+  ) {
+    throw new AppError(
+      400,
+      "The event has confirmed bookings and cannot be deleted",
+    );
+  }
+
+  await pool.query(`DELETE FROM events WHERE id = $1`, [eventId]);
+};
+
 export const eventService = {
   createEventIntoDB,
   getAllEventsFromDB,
   getSingleEventFromDB,
   updateEventInDB,
+  deleteEventFromDB,
 };
