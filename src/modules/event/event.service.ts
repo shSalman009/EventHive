@@ -66,8 +66,89 @@ const getSingleEventFromDB = async (id: string) => {
   };
 };
 
+// Update Event
+const updateEventInDB = async (
+  eventId: string,
+  organizerId: string,
+  payload: Partial<IEvent>,
+) => {
+  if (payload && Object.keys(payload).length === 0) {
+    throw new AppError(
+      400,
+      "At least one field is required to update the event",
+    );
+  }
+
+  const { title, description, category, date, location, total_seats, price } =
+    payload;
+
+  const eventResult = await pool.query(`SELECT * FROM events WHERE id = $1`, [
+    eventId,
+  ]);
+
+  if (eventResult.rowCount === 0) {
+    throw new AppError(404, "Event not found");
+  }
+
+  const event = eventResult.rows[0];
+
+  if (event.organizer_id !== organizerId) {
+    throw new AppError(403, "Forbidden: You can only update your own events");
+  }
+
+  let calculatedAvailableSeats: number = event.available_seats;
+
+  if (payload.total_seats !== undefined) {
+    const soldSeatsResult = await pool.query(
+      `SELECT COALESCE(SUM(tickets_booked), 0) AS sold_seats
+       FROM bookings
+       WHERE event_id = $1 AND status = 'confirmed'`,
+      [eventId],
+    );
+
+    const soldSeats = Number(soldSeatsResult.rows[0].sold_seats);
+    calculatedAvailableSeats = payload.total_seats - soldSeats;
+
+    if (calculatedAvailableSeats < 0) {
+      throw new AppError(
+        400,
+        `Cannot update total_seats to ${payload.total_seats}. Already confirmed tickets: ${soldSeats}`,
+      );
+    }
+  }
+
+  const updateResult = await pool.query(
+    `UPDATE events SET
+      title = COALESCE($1, title),
+      description = COALESCE($2, description),
+      category = COALESCE($3, category),
+      date = COALESCE($4, date),
+      location = COALESCE($5, location),
+      total_seats = COALESCE($6, total_seats),
+      available_seats = $7,
+      price = COALESCE($8, price),
+      updated_at = NOW()
+    WHERE id = $9
+    RETURNING *`,
+    [
+      title ?? null,
+      description ?? null,
+      category ?? null,
+      date ?? null,
+      location ?? null,
+      total_seats ?? null,
+      calculatedAvailableSeats,
+      price ?? null,
+      eventId,
+    ],
+  );
+
+  return updateResult.rows[0];
+};
+
 export const eventService = {
   createEventIntoDB,
   getAllEventsFromDB,
   getSingleEventFromDB,
+  updateEventInDB,
 };

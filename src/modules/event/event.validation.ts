@@ -28,3 +28,6 @@ export const createEventValidationSchema = z.object({
     .number({ message: "Price must be a number" })
     .nonnegative("Price must be 0 or greater"),
 });
+
+export const updateEventValidationSchema =
+  createEventValidationSchema.partial();
