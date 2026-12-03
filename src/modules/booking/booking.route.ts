@@ -23,7 +23,7 @@ router.get(
 );
 
 // Cancel booking
-router.delete(
+router.patch(
   "/:id/cancel",
   auth(USER_ROLE.attendee, USER_ROLE.organizer),
   bookingController.cancelBooking,
